@@ -1,0 +1,195 @@
+🔁 Exact Django Request–Response Lifecycle
+🧠 Full flow (WSGI or ASGI doesn’t change the order):
+Client (Browser / API Client)
+ ↓
+Reverse Proxy (Nginx)
+ ↓
+Application Server (Gunicorn / Uvicorn / Daphne)
+ ↓
+WSGI / ASGI callable (wsgi.py or asgi.py)
+ ↓
+Django Core
+ ↓
+Middleware (request phase)
+ ↓
+URL Resolver (urls.py)
+ ↓
+View (Django view / DRF view)
+ ↓
+Middleware (response phase)
+ ↓
+Response
+ ↓
+Application Server
+ ↓
+Nginx
+ ↓
+Client
+
+🔍 What Happens at Each Step (Important Details)
+1️⃣ Browser / API Client
+
+Sends HTTP request
+
+Headers, cookies, body
+
+2️⃣ Nginx (Reverse Proxy)
+
+SSL termination
+
+Static/media serving
+
+Load balancing
+
+Passes request to app server
+
+⚠️ Django never sees static files in production.
+
+3️⃣ Application Server
+
+Examples:
+
+WSGI → Gunicorn, uWSGI
+
+ASGI → Uvicorn, Daphne
+
+Responsibilities:
+
+Manages workers
+
+Converts HTTP → Python call
+
+Calls Django’s application
+
+4️⃣ wsgi.py / asgi.py
+
+Bootstraps Django:
+
+Loads settings
+
+Initializes apps
+
+Exposes application
+
+This runs once per worker, not per request.
+
+5️⃣ Middleware (Request Phase)
+
+Executed top → bottom:
+
+Typical things here:
+
+Security checks
+
+Sessions
+
+Auth (Django-level)
+
+CSRF
+
+Request preprocessing
+
+6️⃣ URL Resolver
+
+Django:
+
+Matches URL pattern
+
+Chooses the view function/class
+
+Extracts URL params
+
+7️⃣ View Execution
+
+This is where:
+
+Django CBV / FBV
+
+OR DRF:
+
+Authentication
+
+Permissions
+
+Throttling
+
+Serializer
+
+Business logic
+
+⚠️ DRF has its own mini lifecycle inside the view.
+
+8️⃣ Middleware (Response Phase)
+
+Executed bottom → top:
+
+Things done here:
+
+Add headers
+
+Modify response
+
+Handle exceptions
+
+GZip
+
+CORS (if middleware-based)
+
+9️⃣ Response Goes Back
+
+Response travels back through:
+
+App server
+
+Nginx
+
+Client
+
+🔥 Two Important Things You Didn’t Explicitly Mention
+🔹 1. Application Server ≠ WSGI/ASGI
+
+They are separate:
+
+Layer	Example
+Server	Gunicorn / Uvicorn
+Interface	WSGI / ASGI
+App	Django
+🔹 2. DRF Adds an Inner Lifecycle
+
+Inside step 7:
+
+APIView.dispatch()
+ ↓
+initialize_request()
+ ↓
+authentication
+ ↓
+permissions
+ ↓
+throttling
+ ↓
+handler (get/post)
+ ↓
+finalize_response()
+
+
+So DRF lives inside Django views, not parallel to middleware.
+
+🧠 Final Correct Mental Model (Memorize This)
+Client
+ ↓
+Nginx
+ ↓
+App Server (Gunicorn / Uvicorn)
+ ↓
+WSGI / ASGI
+ ↓
+Middleware (request)
+ ↓
+URL Resolver
+ ↓
+View (Django / DRF)
+ ↓
+Middleware (response)
+ ↓
+Response
